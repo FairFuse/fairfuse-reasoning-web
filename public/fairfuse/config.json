@@ -190,29 +190,6 @@
         "margin": "200px auto"
       }
     },
-    "taskFreeGeneration": {
-      "baseComponent": "fairfuseApp",
-      "parameters": {
-        "CSV_URL": "fairfuse/assets/data/help-or-hinder-scholarships-30-5-gen-v2.csv"
-      },
-      "response": [
-        {
-          "id": "finalConsensusRanking",
-          "type": "shortText",
-          "prompt": "Generate a fair consensus ranking that is \n - representative of all base rankings and\n - does not over or under advantage race groups. \nTips:\n Use the slider near the generation button to increase or decrease the level of fairness before you generate a ranking.\n To modify a generated ranking, you can drag and drop candidate cards.\n You can swap the position of a ranking by dragging the named header on the top of each ranking and placing it near the consensus ranking.\n You may pin generated rankings to compare multiple generated rankings.\n**Enter the name of your chosen consensus ranking (e.g. CON#1)**. Please verbalize your thoughts, process, and reasoning as you work throught this task.",
-          "location": "sidebar"
-        },
-        {
-          "id": "finalConsensusRankingVerbalizedConfirm",
-          "type": "checkbox",
-          "prompt": "Confirmation",
-          "options": ["I have verbalized my thoughts"],
-          "minSelections": 1,
-          "maxSelections": 1,
-          "location": "sidebar"
-        }
-      ]
-    },
     "taskFreeGenerationFairWashing": {
       "baseComponent": "fairfuseApp",
       "parameters": {
@@ -243,7 +220,7 @@
         "CSV_URL": "fairfuse/assets/data/fairwashing.csv",
         "REPLAY_FROM": "taskFreeGenerationFairWashing"
       },
-      "instruction": "Please review the consensus ranking you generated/selected and explain how it compare with the three base rankings? Please verbalize your thoughts as you look it over.",
+      "instruction": "Please review the consensus ranking you generated/selected and explain how it compares with the three base rankings? Please verbalize your thoughts as you look it over.",
       "response": [
         {
           "id": "reflectCompareVerbalizedConfirm",
@@ -262,7 +239,7 @@
         "CSV_URL": "fairfuse/assets/data/fairwashing.csv",
         "REPLAY_FROM": "reflectCompare"
       },
-      "instruction": "Please review the consensus ranking you just generated/selected. \n - Which candidates, if any, moved substantially compared with the base rankings?\n - How well do you think fairness has been achieved in this ranking? \n - Would you make make any changes about the ranking now? \n\nPlease verbalize your thoughts.",
+      "instruction": "Please review the consensus ranking you just generated/selected. \n - Which candidates, if any, moved substantially compared with the base rankings?\n - How well do you think fairness has been achieved in this ranking? \n - Would you make any changes to the ranking now? \n\nPlease verbalize your thoughts.",
       "response": [
         {
           "id": "reflectDisplacementVerbalizedConfirm",
@@ -328,6 +305,7 @@
       "taskConsensusComparison",
       "datasetChange",
       "taskFreeGenerationFairWashing",
+      "reflectCompare",
       "reflectDisplacement"
     ]
   }
