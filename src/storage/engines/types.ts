@@ -1063,7 +1063,7 @@ export abstract class StorageEngine {
     return await this._pushToStorage(`audio/${participantId}_${taskName}.wav`, 'transcription.txt', transcription);
   }
 
-  async getEditedTranscript(participantId: string, authEmail: string, task: string) {
+  async getEditedTranscript(participantId: string, authEmail: string, task: string, createIfMissing = true) {
     const transcript = await this._getFromStorage(`audio/transcriptAndTags/${authEmail}/${participantId}/${task}`, 'editedText');
 
     if (Array.isArray(transcript)) {
@@ -1082,7 +1082,10 @@ export abstract class StorageEngine {
       return transcript as EditedText[];
     }
 
-    this.saveEditedTranscript(participantId, authEmail, task, []);
+    if (createIfMissing) {
+      this.saveEditedTranscript(participantId, authEmail, task, []);
+    }
+
     return [];
   }
 

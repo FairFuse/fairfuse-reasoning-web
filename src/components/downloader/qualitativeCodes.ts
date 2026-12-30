@@ -22,6 +22,20 @@ export function getAnswerIdentifier(answer: Pick<StoredAnswer, 'componentName' |
   return answer.identifier || `${answer.componentName}_${answer.trialOrder}`;
 }
 
+export function compareAnswersByTrialOrder(a: Pick<StoredAnswer, 'trialOrder'>, b: Pick<StoredAnswer, 'trialOrder'>) {
+  const aOrder = parseTrialOrder(a.trialOrder);
+  const bOrder = parseTrialOrder(b.trialOrder);
+  const aStep = aOrder.step ?? Number.MAX_SAFE_INTEGER;
+  const bStep = bOrder.step ?? Number.MAX_SAFE_INTEGER;
+  const stepDiff = aStep - bStep;
+
+  if (stepDiff !== 0) {
+    return stepDiff;
+  }
+
+  return (aOrder.funcIndex ?? -1) - (bOrder.funcIndex ?? -1);
+}
+
 export function normalizeQualitativeCodes(
   qualitativeCodes: ParticipantTags | undefined,
   participant: ParticipantDataWithStatus,
@@ -31,19 +45,7 @@ export function normalizeQualitativeCodes(
   );
   const taskTags: DownloadedQualitativeCodes['taskTags'] = {};
 
-  Object.values(participant.answers).sort((a, b) => {
-    const aOrder = parseTrialOrder(a.trialOrder);
-    const bOrder = parseTrialOrder(b.trialOrder);
-    const aStep = aOrder.step ?? Number.MAX_SAFE_INTEGER;
-    const bStep = bOrder.step ?? Number.MAX_SAFE_INTEGER;
-    const stepDiff = aStep - bStep;
-
-    if (stepDiff !== 0) {
-      return stepDiff;
-    }
-
-    return (aOrder.funcIndex ?? -1) - (bOrder.funcIndex ?? -1);
-  }).forEach((answer) => {
+  Object.values(participant.answers).sort(compareAnswersByTrialOrder).forEach((answer) => {
     const identifier = getAnswerIdentifier(answer);
     taskTags[identifier] = storedTaskTags[identifier] ?? [];
   });
@@ -58,19 +60,23 @@ export function normalizeQualitativeCodes(
   };
 }
 
+/** The analyst's stored tags for a participant, or undefined when they cannot be loaded. */
+export async function getStoredParticipantTags(
+  storageEngine: StorageEngine | undefined,
+  authEmail: string,
+  participantId: string,
+): Promise<ParticipantTags | undefined> {
+  try {
+    return await storageEngine?.getParticipantAndTaskTags(authEmail, participantId, false);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getParticipantQualitativeCodes(
   storageEngine: StorageEngine | undefined,
   authEmail: string,
   participant: ParticipantDataWithStatus,
 ) {
-  if (!storageEngine) {
-    return normalizeQualitativeCodes(undefined, participant);
-  }
-
-  try {
-    const qualitativeCodes = await storageEngine.getParticipantAndTaskTags(authEmail, participant.participantId, false);
-    return normalizeQualitativeCodes(qualitativeCodes, participant);
-  } catch {
-    return normalizeQualitativeCodes(undefined, participant);
-  }
+  return normalizeQualitativeCodes(await getStoredParticipantTags(storageEngine, authEmail, participant.participantId), participant);
 }

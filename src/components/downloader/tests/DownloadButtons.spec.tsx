@@ -8,6 +8,7 @@ import {
 } from 'vitest';
 import { DownloadButtons } from '../DownloadButtons';
 import { download } from '../DownloadTidy';
+import { showNotification } from '../../../utils/notifications';
 import { downloadParticipantsAudioZip, downloadParticipantsScreenRecordingZip } from '../../../utils/handleDownloadFiles';
 import type { ParticipantDataWithStatus } from '../../../storage/types';
 import { makeStoredAnswer } from '../../../tests/utils';
@@ -18,6 +19,9 @@ const mockState = vi.hoisted(() => ({
   storageEngine: {
     getEngine: vi.fn(() => 'firebase'),
     getParticipantAndTaskTags: vi.fn(),
+    getTags: vi.fn(),
+    getEditedTranscript: vi.fn(),
+    getTranscription: vi.fn(),
   },
 }));
 
@@ -48,6 +52,8 @@ vi.mock('../../../utils/handleDownloadFiles', () => ({
   downloadParticipantsScreenRecordingZip: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('../../../utils/notifications', () => ({ showNotification: vi.fn() }));
+
 vi.mock('@mantine/core', () => ({
   Button: ({
     children, disabled, loading, onClick,
@@ -66,6 +72,7 @@ vi.mock('@tabler/icons-react', () => ({
   IconDownload: () => <span>provenance-icon</span>,
   IconMusicDown: () => <span>audio-icon</span>,
   IconTableExport: () => <span>tidy-icon</span>,
+  IconTags: () => <span>segments-icon</span>,
 }));
 
 // ── fixtures ──────────────────────────────────────────────────────────────────
@@ -78,6 +85,9 @@ const baseProps = {
 beforeEach(() => {
   mockState.storageEngine.getEngine.mockReturnValue('firebase');
   mockState.storageEngine.getParticipantAndTaskTags.mockResolvedValue({ participantTags: [], taskTags: {} });
+  mockState.storageEngine.getTags.mockResolvedValue([{ id: 'timeline-code', name: 'Slider use', color: '#00ff00' }]);
+  mockState.storageEngine.getEditedTranscript.mockResolvedValue([]);
+  mockState.storageEngine.getTranscription.mockResolvedValue(null);
 });
 
 // ── tests ─────────────────────────────────────────────────────────────────────
@@ -223,8 +233,66 @@ describe('DownloadButtons click handlers', () => {
         trial_0: [{ id: taskTag.id, name: taskTag.name }],
         trial_1: [],
       },
+      timelineTags: {},
+      transcriptTags: {},
     });
     expect(Object.keys(JSON.parse(exportedJson)[0].qualitativeCodes.taskTags)).toEqual(['trial_0', 'trial_1']);
+  });
+
+  const timelineTags = {
+    trial_0: [{
+      id: 'region', tagId: 'timeline-code', start: 1, end: 3, duration: 2, comment: '',
+    }],
+  };
+  const codedParticipant = {
+    ...participant,
+    answers: { trial_0: makeStoredAnswer({ identifier: 'trial_0', trialOrder: '0' }) },
+  };
+
+  test('JSON button includes timeline segments', async () => {
+    mockState.storageEngine.getParticipantAndTaskTags.mockResolvedValueOnce({ participantTags: [], taskTags: {}, timelineTags });
+
+    render(<DownloadButtons studyId="test-study" visibleParticipants={[codedParticipant]} />);
+    await act(async () => { fireEvent.click(screen.getByText('json-icon').closest('button')!); });
+
+    expect(JSON.parse(vi.mocked(download).mock.calls[0][0])[0].qualitativeCodes.timelineTags).toEqual({
+      trial_0: [{
+        tags: [{ id: 'timeline-code', name: 'Slider use' }], start: 1, end: 3, duration: 2, comment: '',
+      }],
+    });
+  });
+
+  test('JSON still downloads, without the segment keys, when segment tags cannot be loaded', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockState.storageEngine.getTags.mockRejectedValueOnce(new Error('offline'));
+
+    render(<DownloadButtons studyId="test-study" visibleParticipants={[codedParticipant]} />);
+    await act(async () => { fireEvent.click(screen.getByText('json-icon').closest('button')!); });
+
+    expect(JSON.parse(vi.mocked(download).mock.calls[0][0])[0].qualitativeCodes).toEqual({ participantTags: [], taskTags: { trial_0: [] } });
+    warn.mockRestore();
+  });
+
+  test('coded segments button downloads a CSV', async () => {
+    mockState.storageEngine.getParticipantAndTaskTags.mockResolvedValueOnce({ participantTags: [], taskTags: {}, timelineTags });
+
+    render(<DownloadButtons studyId="test-study" visibleParticipants={[codedParticipant]} hasAudio />);
+    await act(async () => { fireEvent.click(screen.getByText('segments-icon').closest('button')!); });
+
+    expect(vi.mocked(download)).toHaveBeenCalledWith(expect.stringContaining('"Slider use"'), 'test-study_all_coded_segments.csv');
+  });
+
+  test('coded segments button says so when nothing is tagged', async () => {
+    render(<DownloadButtons studyId="test-study" visibleParticipants={[codedParticipant]} hasAudio />);
+    await act(async () => { fireEvent.click(screen.getByText('segments-icon').closest('button')!); });
+
+    expect(vi.mocked(download)).not.toHaveBeenCalled();
+    expect(vi.mocked(showNotification)).toHaveBeenCalledWith(expect.objectContaining({ title: 'No coded segments' }));
+  });
+
+  test('coded segments button is hidden for studies without audio', () => {
+    render(<DownloadButtons studyId="test-study" visibleParticipants={[codedParticipant]} hasAudio={false} />);
+    expect(screen.queryByText('segments-icon')).toBeNull();
   });
 
   test('JSON button uses custom fileName when provided', async () => {

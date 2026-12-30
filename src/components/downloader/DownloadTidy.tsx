@@ -28,6 +28,7 @@ import { getCleanedDuration } from '../../utils/getCleanedDuration';
 import { showNotification } from '../../utils/notifications';
 import { studyComponentToIndividualComponent } from '../../utils/handleComponentInheritance';
 import { parseConditionParam } from '../../utils/handleConditionLogic';
+import { runWithConcurrencyLimit } from './concurrency';
 import { getAnswerIdentifier, getParticipantQualitativeCodes } from './qualitativeCodes';
 import type { DownloadedQualitativeCodes } from './qualitativeCodes';
 
@@ -72,26 +73,6 @@ type MetaProperty = `meta-${string}`;
 type Property = OptionalProperty | RequiredProperty | MetaProperty;
 // Cap in-flight transcript requests to avoid flooding browser/network/Firebase on large studies.
 const TRANSCRIPTION_CONCURRENCY_LIMIT = 50;
-
-async function runWithConcurrencyLimit(tasks: Array<() => Promise<void>>, concurrencyLimit: number) {
-  const safeLimit = Math.max(1, concurrencyLimit);
-  let nextIndex = 0;
-
-  const runNext = async (): Promise<void> => {
-    const currentIndex = nextIndex;
-    nextIndex += 1;
-
-    if (currentIndex >= tasks.length) {
-      return;
-    }
-
-    await tasks[currentIndex]();
-    await runNext();
-  };
-
-  const workers = Array.from({ length: Math.min(safeLimit, tasks.length) }, () => runNext());
-  await Promise.all(workers);
-}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TidyRow = Prettify<Record<RequiredProperty, any> & Partial<Record<OptionalProperty | MetaProperty, any>>> & Record<string, number | string[] | boolean | string | null>;
