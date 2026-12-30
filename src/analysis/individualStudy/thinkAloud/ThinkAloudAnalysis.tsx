@@ -16,15 +16,18 @@ import { useAuth } from '../../../store/hooks/useAuth';
 import { ParticipantData } from '../../../storage/types';
 import {
   EditedText,
+  TranscribedAudio,
 } from './types';
+import { LocalTranscriptionPanel } from './transcription/LocalTranscriptionPanel';
+import { parseResultEndTimes } from './transcription/adapter';
 import { TextEditor } from './TextEditor';
 import { ThinkAloudFooter } from './ThinkAloudFooter';
 import { useEvent } from '../../../store/hooks/useEvent';
-import { FirebaseStorageEngine } from '../../../storage/engines/FirebaseStorageEngine';
+import { StorageEngine } from '../../../storage/engines/types';
 import { ReplayContext, useReplay } from '../../../store/hooks/useReplay';
 import { parseTrialOrder } from '../../../utils/parseTrialOrder';
 
-async function getTranscript(storageEngine: FirebaseStorageEngine, partId: string | undefined, trialName: string | undefined, authEmail: string | null | undefined) {
+async function getTranscript(storageEngine: StorageEngine, partId: string | undefined, trialName: string | undefined, authEmail: string | null | undefined) {
   if (storageEngine && partId && trialName && authEmail) {
     return await storageEngine.getEditedTranscript(partId, authEmail, trialName);
   }
@@ -32,7 +35,7 @@ async function getTranscript(storageEngine: FirebaseStorageEngine, partId: strin
   return null;
 }
 
-function getParticipantData(trrackId: string | undefined, storageEngine: FirebaseStorageEngine) {
+function getParticipantData(trrackId: string | undefined, storageEngine: StorageEngine) {
   if (storageEngine) {
     return storageEngine.getParticipantData(trrackId);
   }
@@ -40,7 +43,7 @@ function getParticipantData(trrackId: string | undefined, storageEngine: Firebas
   return null;
 }
 
-function getRawTranscript(storageEngine: FirebaseStorageEngine, currentTrial: string, participantId: string, studyId: string | undefined) {
+function getRawTranscript(storageEngine: StorageEngine, currentTrial: string, participantId: string, studyId: string | undefined) {
   if (storageEngine && studyId) {
     return storageEngine.getTranscription(currentTrial, participantId).then((data) => {
       if (!data || !data.results) {
@@ -83,7 +86,7 @@ function getFirstTrialIdentifier(participant: ParticipantData | null | undefined
   return orderedAnswers[0]?.identifier || '';
 }
 
-export function ThinkAloudAnalysis({ visibleParticipants, storageEngine } : { visibleParticipants: ParticipantData[], storageEngine: FirebaseStorageEngine }) {
+export function ThinkAloudAnalysis({ visibleParticipants, storageEngine } : { visibleParticipants: ParticipantData[], storageEngine: StorageEngine }) {
   const auth = useAuth();
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -107,7 +110,40 @@ export function ThinkAloudAnalysis({ visibleParticipants, storageEngine } : { vi
 
   const [editedTranscript, _setEditedTranscript] = useState<EditedText[]>([]);
 
-  const { value: rawTranscript, status: rawTranscriptStatus } = useAsync(getRawTranscript, [storageEngine, currentTrial, participantId, studyId]);
+  const { value: storedTranscript, status: storedTranscriptStatus } = useAsync(getRawTranscript, [storageEngine, currentTrial, participantId, studyId]);
+
+  // Produced in the browser when no transcript is stored for this task. Cleared when the
+  // task or participant changes so that one task's transcript cannot leak into another.
+  const [localTranscript, setLocalTranscript] = useState<TranscribedAudio | null>(null);
+  useEffect(() => {
+    setLocalTranscript(null);
+  }, [participantId, currentTrial]);
+
+  const rawTranscript = useMemo(() => storedTranscript ?? localTranscript, [storedTranscript, localTranscript]);
+  const rawTranscriptStatus = useMemo(
+    () => (localTranscript ? 'success' as const : storedTranscriptStatus),
+    [localTranscript, storedTranscriptStatus],
+  );
+
+  const getAudioUrl = useCallback(
+    () => storageEngine.getAudioUrl(currentTrial, participantId),
+    [storageEngine, currentTrial, participantId],
+  );
+
+  /**
+   * Stores the browser-generated transcript where a server-generated one would live, so
+   * reopening the task reads it back instead of offering to transcribe again, and shows
+   * it immediately with its end times parsed to seconds for playback sync.
+   */
+  const onTranscribed = useCallback(async (transcript: TranscribedAudio) => {
+    setLocalTranscript(parseResultEndTimes(transcript));
+    try {
+      await storageEngine.saveTranscription(currentTrial, participantId, transcript);
+    } catch (error) {
+      // The transcript is still usable for this session; it just was not persisted.
+      console.warn('Could not store the generated transcript', error);
+    }
+  }, [storageEngine, currentTrial, participantId]);
 
   const debouncedSave = useMemo(() => {
     if (storageEngine && participantId && currentTrial) {
@@ -226,12 +262,15 @@ export function ThinkAloudAnalysis({ visibleParticipants, storageEngine } : { vi
           {participantId && participant && Object.keys(participant.answers).length === 0
             ? <Center><Text c="dimmed" size="24">No components or transcripts to display for this participant</Text></Center>
             : !participantId || !currentTrial ? <Center><Text c="dimmed" size="24">Select a Participant and Trial to Analyze</Text></Center>
-              : !hasAudio || (rawTranscriptStatus === 'success' && rawTranscript === null) ? <Center><Text c="dimmed" size="24">No transcripts found for this task</Text></Center> : (
+              : !hasAudio ? <Center><Text c="dimmed" size="24">No recording found for this task</Text></Center>
+                : (rawTranscriptStatus === 'success' && rawTranscript === null) ? (
+                  <LocalTranscriptionPanel getAudioUrl={getAudioUrl} onTranscribed={onTranscribed} />
+                ) : (
 
-                <Stack>
-                  <TextEditor onClickLine={changeLine} transcriptList={editedTranscript} setTranscriptList={setEditedTranscript} currentShownTranscription={currentShownTranscription} />
-                </Stack>
-              )}
+                  <Stack>
+                    <TextEditor onClickLine={changeLine} transcriptList={editedTranscript} setTranscriptList={setEditedTranscript} currentShownTranscription={currentShownTranscription} />
+                  </Stack>
+                )}
 
           <ThinkAloudFooter key={`${participantId}-${currentTrial}`} setHasAudio={setHasAudio} saveProvenance={() => null} studyId={studyId || ''} jumpedToLine={jumpedToLine} editedTranscript={editedTranscript} currentTrial={currentTrial} isReplay={false} visibleParticipants={visibleParticipants.map((v) => v.participantId)} rawTranscript={rawTranscript} onTimeUpdate={onTimeUpdate} currentShownTranscription={currentShownTranscription} width={width} storageEngine={storageEngine} />
         </Stack>

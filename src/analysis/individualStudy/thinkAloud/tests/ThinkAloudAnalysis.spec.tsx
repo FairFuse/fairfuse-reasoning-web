@@ -193,8 +193,10 @@ vi.mock('@mantine/hooks', () => ({
 vi.mock('@tabler/icons-react', () => ({
   IconArrowLeft: () => null,
   IconArrowRight: () => null,
+  IconAlertCircle: () => null,
   IconDeviceDesktopDown: () => <span data-testid="screen-recording-icon" />,
   IconEdit: () => <span>icon-edit</span>,
+  IconFileText: () => null,
   IconInfoCircle: () => <span>icon-info</span>,
   IconMusicDown: () => null,
   IconPalette: () => null,
@@ -378,13 +380,13 @@ describe('ThinkAloudAnalysis (SSR)', () => {
     expect(html).toContain('think-aloud-footer');
   });
 
-  test('shows "No transcripts found" when participant and trial are selected', () => {
+  test('reports a missing recording when participant and trial are selected', () => {
     vi.mocked(useSearchParams).mockReturnValueOnce([new URLSearchParams('participantId=p1'), vi.fn()] as ReturnType<typeof useSearchParams>);
     vi.mocked(useParams).mockReturnValueOnce({ studyId: 'test-study', trialId: 'trial1' });
     const html = renderToStaticMarkup(
       <ThinkAloudAnalysis visibleParticipants={[]} storageEngine={mockStorageEngine} />,
     );
-    expect(html).toContain('No transcripts found for this task');
+    expect(html).toContain('No recording found for this task');
   });
 });
 
@@ -466,11 +468,25 @@ describe('ThinkAloudAnalysis (DOM)', () => {
     expect(container.textContent).toContain('Select');
   });
 
-  test('shows no-transcript message when participantId set but no audio', async () => {
+  test('shows no-recording message when participantId set but no audio', async () => {
     const { container } = await act(async () => render(
       <ThinkAloudAnalysis visibleParticipants={[mockParticipant]} storageEngine={mockStorageEngine} />,
     ));
-    expect(container.textContent).toContain('No transcripts found');
+    expect(container.textContent).toContain('No recording found');
+  });
+
+  test('offers in-browser transcription when the task has audio but no stored transcript', async () => {
+    const { container, getByTestId } = await act(async () => render(
+      <ThinkAloudAnalysis visibleParticipants={[mockParticipant]} storageEngine={mockStorageEngine} />,
+    ));
+
+    // ThinkAloudFooter reports audio availability upward once it resolves the recording.
+    await act(async () => {
+      fireEvent.click(getByTestId('btn-set-has-audio'));
+    });
+
+    expect(container.textContent).toContain('No transcript is stored for this task');
+    expect(container.textContent).toContain('Transcribe in browser');
   });
 
   test('shows an empty state and participant controls when a stale task selects a participant with no answers', async () => {

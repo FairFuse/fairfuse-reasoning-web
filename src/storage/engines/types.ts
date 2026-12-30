@@ -9,7 +9,7 @@ import { shouldPreferCachedParticipantData } from './utils/participantDataRecove
 import { RevisitNotification } from '../../utils/notifications';
 import { parseConditionParam } from '../../utils/handleConditionLogic';
 import {
-  ParticipantTags, Tag, TaglessEditedText, TranscribedAudio,
+  EditedText, ParticipantTags, Tag, TaglessEditedText, TranscribedAudio,
 } from '../../analysis/individualStudy/thinkAloud/types';
 import {
   normalizeStoredProvenance,
@@ -1041,6 +1041,55 @@ export abstract class StorageEngine {
     }
     const sequenceAssignments = await this.getAllSequenceAssignments(studyIdToUse);
     return sequenceAssignments.map((assignment) => assignment.participantId);
+  }
+
+  /**
+   * Think-aloud transcripts and the analyst's edits to them. These are defined here
+   * rather than on one engine because they are built entirely out of the storage
+   * primitives every engine implements: coding a study does not depend on any
+   * particular backend.
+   */
+
+  async getTranscription(taskName: string, participantId: string) {
+    return await this._getFromStorage(`audio/${participantId}_${taskName}.wav`, 'transcription.txt');
+  }
+
+  /**
+   * Writes a transcript to the path `getTranscription` reads, so that one generated in
+   * the analyst's browser is picked up on the next visit exactly like a server-generated
+   * one. Only called when no transcript exists for the task.
+   */
+  async saveTranscription(taskName: string, participantId: string, transcription: TranscribedAudio) {
+    return await this._pushToStorage(`audio/${participantId}_${taskName}.wav`, 'transcription.txt', transcription);
+  }
+
+  async getEditedTranscript(participantId: string, authEmail: string, task: string) {
+    const transcript = await this._getFromStorage(`audio/transcriptAndTags/${authEmail}/${participantId}/${task}`, 'editedText');
+
+    if (Array.isArray(transcript)) {
+      const tags = await this.getTags('text');
+
+      if (tags) {
+        // loop over the transcript and merge the tags
+        transcript.forEach((line) => {
+          line.selectedTags = line.selectedTags.map((tag) => {
+            const matchingTag = tags.find((t) => t.id === tag.id);
+            return matchingTag!;
+          });
+        });
+      }
+
+      return transcript as EditedText[];
+    }
+
+    this.saveEditedTranscript(participantId, authEmail, task, []);
+    return [];
+  }
+
+  async saveEditedTranscript(participantId: string, authEmail: string, task: string, editedText: EditedText[]) {
+    const taglessTranscript = editedText.map((line) => ({ ...line, selectedTags: line.selectedTags.filter((tag) => tag !== undefined) })) as TaglessEditedText[];
+
+    return this._pushToStorage(`audio/transcriptAndTags/${authEmail}/${participantId}/${task}`, 'editedText', taglessTranscript);
   }
 
   async saveTags(tags: Tag[], tagType: string) {

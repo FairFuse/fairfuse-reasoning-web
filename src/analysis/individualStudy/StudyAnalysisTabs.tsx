@@ -35,7 +35,6 @@ import { useStudyRecordings } from '../../utils/useStudyRecordings';
 import { getSequenceConditions, parseConditionParam } from '../../utils/handleConditionLogic';
 import 'mantine-react-table/styles.css';
 import { ThinkAloudAnalysis } from './thinkAloud/ThinkAloudAnalysis';
-import { FirebaseStorageEngine } from '../../storage/engines/FirebaseStorageEngine';
 import { ConfigView } from './config/ConfigView';
 import { StartupErrorScreen } from '../../components/StartupErrorScreen';
 
@@ -171,7 +170,7 @@ export function StudyAnalysisTabs({ globalConfig }: { globalConfig: GlobalConfig
 
   const currentConfigHash = currentConfigHashValue ?? undefined;
   const isFirebaseEngine = storageEngine?.getEngine() === 'firebase';
-  const codingEnabled = isFirebaseEngine && hasAudioRecording;
+  const codingEnabled = hasAudioRecording;
   const liveMonitorEnabled = isFirebaseEngine;
 
   const currentConfigLabel = useMemo(() => {
@@ -596,9 +595,7 @@ export function StudyAnalysisTabs({ globalConfig }: { globalConfig: GlobalConfig
                 <Tabs.Tab value="table" leftSection={<IconTable size={16} />}>Participant View</Tabs.Tab>
                 <Tabs.Tab value="stats" leftSection={<IconChartDonut2 size={16} />}>Trial Stats</Tabs.Tab>
                 <Tooltip
-                  label={!isFirebaseEngine
-                    ? 'Think aloud coding is only available when using Firebase and when audio recording is enabled in your study config'
-                    : 'Think aloud coding is only available for studies with audio recording enabled in your study config'}
+                  label="Think aloud coding is only available for studies with audio recording enabled in your study config"
                   disabled={codingEnabled}
                 >
                   <span>
@@ -633,14 +630,12 @@ export function StudyAnalysisTabs({ globalConfig }: { globalConfig: GlobalConfig
                 {studyConfig && <StatsView studyConfig={studyConfig} visibleParticipants={visibleParticipants} allConfigs={allConfigs} />}
               </Tabs.Panel>
               <Tabs.Panel value="tagging" pt="xs">
-                {studyConfig && codingEnabled
-                  ? <ThinkAloudAnalysis visibleParticipants={visibleParticipants} storageEngine={storageEngine as FirebaseStorageEngine} />
+                {studyConfig && codingEnabled && storageEngine
+                  ? <ThinkAloudAnalysis visibleParticipants={visibleParticipants} storageEngine={storageEngine} />
                   : (
                     <Center>
                       <Text c="dimmed">
-                        {!isFirebaseEngine
-                          ? 'Think aloud coding is only available when using Firebase and when audio recording is enabled in your study config'
-                          : 'Think aloud coding is only available for studies with audio recording enabled in your study config'}
+                        Think aloud coding is only available for studies with audio recording enabled in your study config
                       </Text>
                     </Center>
                   )}

@@ -231,9 +231,12 @@ describe('StudyAnalysisTabs', () => {
     expect(html).toContain('Live Monitor');
   });
 
-  test('renders "Firebase only" message in Coding panel when not Firebase', () => {
+  test('explains in the Coding panel that audio recording is required, whatever the storage engine', () => {
     const html = renderToStaticMarkup(<StudyAnalysisTabs globalConfig={mockGlobalConfig} />);
-    expect(html).toContain('Think aloud coding is only available when using Firebase and when audio recording is enabled in your study config');
+    expect(html).toContain('Think aloud coding is only available for studies with audio recording enabled in your study config');
+    // Coding is backed by the storage primitives every engine implements, so it is no
+    // longer gated on Firebase.
+    expect(html).not.toContain('only available when using Firebase and');
   });
 
   test('selectedParticipants > 0 shows "X of Y" labels in checkboxes', async () => {
