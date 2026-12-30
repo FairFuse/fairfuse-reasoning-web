@@ -64,6 +64,8 @@ function RankingView({
     hoveredId, setHoveredId,
     hoveredCol, setHoveredCol,
     displayedCols, setDisplayedCols,
+    setHoveredGroupFairnessView,
+    hoveredArpBand, setHoveredArpBand,
   } = useSharedState();
 
   const [hoveredFpr, setHoveredFpr] = useState<number | null>(null);
@@ -259,6 +261,9 @@ function RankingView({
                         hoveredGroup={effectiveHoveredGroup}
                         hoveredFpr={hoveredFpr}
                         onDotHover={handleDotHover}
+                        onViewHover={setHoveredGroupFairnessView}
+                        arpHovered={hoveredArpBand === displayedCols[colIdx]}
+                        onArpHover={setHoveredArpBand}
                         pinned={pinnedCols.has(displayedCols[colIdx])}
                         onPinToggle={onPinToggle}
                         onDelete={onDeleteConsensus}

@@ -61,6 +61,16 @@ const useProvenance = () => {
       return state;
     });
 
+    const trrackHoveredGroupFairnessView = reg.register('hoveredGroupFairnessView', (state, d: string | null) => {
+      state.hoveredGroupFairnessView = d;
+      return state;
+    });
+
+    const trrackHoveredArpBand = reg.register('hoveredArpBand', (state, d: string | null) => {
+      state.hoveredArpBand = d;
+      return state;
+    });
+
     const trrackCompressed = reg.register('compressed', (state, d: boolean) => {
       state.compressed = d;
       return state;
@@ -80,6 +90,8 @@ const useProvenance = () => {
         colFairnessMap: {},
         displayedCols: [],
         hoveredHeatmapCols: null,
+        hoveredGroupFairnessView: null,
+        hoveredArpBand: null,
         compressed: false,
       },
     });
@@ -97,6 +109,8 @@ const useProvenance = () => {
         trrackColFairnessMap,
         trrackDisplayedCols,
         trrackHoveredHeatmapCols,
+        trrackHoveredGroupFairnessView,
+        trrackHoveredArpBand,
         trrackCompressed,
       },
       trrack: trrackInst,

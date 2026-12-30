@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import {
   IconGripVertical, IconPin, IconPinFilled, IconTrash,
@@ -20,12 +20,13 @@ type FairnessProps = {
   hoveredGroup: string | null;
   hoveredFpr: number | null;
   onDotHover: (group: string | null, fpr: number | null) => void;
+  arpHovered: boolean;
+  onArpHover: (col: string | null) => void;
 };
 
 function FairnessVisualization({
-  col, colW, compressed, colFairness, candidates, groupLabels, groupColors, hoveredGroup, hoveredFpr, onDotHover,
+  col, colW, compressed, colFairness, candidates, groupLabels, groupColors, hoveredGroup, hoveredFpr, onDotHover, arpHovered, onArpHover,
 }: FairnessProps) {
-  const [arpHovered, setArpHovered] = useState(false);
   const svgW = compressed ? colW + 60 : GROUP_FAIRNESS_VIEW_W;
   const svgH = GROUP_FAIRNESS_VIEW_H;
   const marginV = 16;
@@ -50,8 +51,8 @@ function FairnessVisualization({
         height={fprToY(minFpr) - fprToY(maxFpr)}
         fill={arpHovered ? '#aaa' : '#d0d0d0'}
         opacity={0.5}
-        onMouseEnter={() => setArpHovered(true)}
-        onMouseLeave={() => setArpHovered(false)}
+        onMouseEnter={() => onArpHover(col)}
+        onMouseLeave={() => onArpHover(null)}
       >
         <title>
           {`ARP: ${colFairness.arp.toFixed(2)} (max FPR: ${maxFpr.toFixed(3)}, min FPR: ${minFpr.toFixed(3)})`}
@@ -165,6 +166,10 @@ type Props = {
   hoveredGroup: string | null;
   hoveredFpr: number | null;
   onDotHover: (group: string | null, fpr: number | null) => void;
+  arpHovered: boolean;
+  onArpHover: (col: string | null) => void;
+  /** Reports the column while the pointer is anywhere over its Group Fairness View. */
+  onViewHover: (col: string | null) => void;
   pinned?: boolean;
   onPinToggle?: (col: string) => void;
   onDelete?: (col: string) => void;
@@ -172,7 +177,7 @@ type Props = {
 };
 
 function ColHeader({
-  col, colW, compressed, colFairness, candidates, groupLabels, groupColors, hoveredGroup, hoveredFpr, onDotHover,
+  col, colW, compressed, colFairness, candidates, groupLabels, groupColors, hoveredGroup, hoveredFpr, onDotHover, onViewHover, arpHovered, onArpHover,
   pinned, onPinToggle, onDelete, highlighted,
 }: Props) {
   const label = formatColLabel(col);
@@ -268,6 +273,8 @@ function ColHeader({
         )}
       </div>
       <div
+        onMouseEnter={() => onViewHover(col)}
+        onMouseLeave={() => onViewHover(null)}
         style={{
           height: GROUP_FAIRNESS_VIEW_H,
           margin: compressed ? '0 2px 4px' : '0 0px 4px',
@@ -289,6 +296,8 @@ function ColHeader({
             hoveredGroup={hoveredGroup}
             hoveredFpr={hoveredFpr}
             onDotHover={onDotHover}
+            arpHovered={arpHovered}
+            onArpHover={onArpHover}
           />
         )}
       </div>

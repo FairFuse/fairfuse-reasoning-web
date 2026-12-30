@@ -28,6 +28,10 @@ interface SharedState {
   setDisplayedCols: React.Dispatch<React.SetStateAction<string[]>>;
   hoveredHeatmapCols: [string, string] | null;
   setHoveredHeatmapCols: React.Dispatch<React.SetStateAction<[string, string] | null>>;
+  hoveredGroupFairnessView: string | null;
+  setHoveredGroupFairnessView: React.Dispatch<React.SetStateAction<string | null>>;
+  hoveredArpBand: string | null;
+  setHoveredArpBand: React.Dispatch<React.SetStateAction<string | null>>;
   compressed: boolean;
   setCompressed: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -63,6 +67,8 @@ export function SharedStateProvider({
   const [colFairnessMap, setColFairnessMap] = useState<Record<string, ColFairness>>({});
   const [displayedCols, setDisplayedCols] = useState<string[]>([]);
   const [hoveredHeatmapCols, setHoveredHeatmapCols] = useState<[string, string] | null>(null);
+  const [hoveredGroupFairnessView, setHoveredGroupFairnessView] = useState<string | null>(null);
+  const [hoveredArpBand, setHoveredArpBand] = useState<string | null>(null);
   const [compressed, setCompressed] = useState<boolean>(() => initialState?.compressed ?? false);
 
   const provenance = useProvenance();
@@ -80,6 +86,8 @@ export function SharedStateProvider({
       setColFairnessMap(provenanceState.colFairnessMap ?? {});
       setDisplayedCols(provenanceState.displayedCols ?? []);
       setHoveredHeatmapCols(provenanceState.hoveredHeatmapCols ?? null);
+      setHoveredGroupFairnessView(provenanceState.hoveredGroupFairnessView ?? null);
+      setHoveredArpBand(provenanceState.hoveredArpBand ?? null);
       setCompressed(provenanceState.compressed ?? false);
     }
   }, [provenanceState]);
@@ -140,6 +148,16 @@ export function SharedStateProvider({
   }, [hoveredHeatmapCols, provenance, setProvenance]);
 
   useEffect(() => {
+    provenance.trrack.apply('HoveredGroupFairnessView', provenance.actions.trrackHoveredGroupFairnessView(hoveredGroupFairnessView));
+    setProvenance(provenance.trrack.graph.backend);
+  }, [hoveredGroupFairnessView, provenance, setProvenance]);
+
+  useEffect(() => {
+    provenance.trrack.apply('HoveredArpBand', provenance.actions.trrackHoveredArpBand(hoveredArpBand));
+    setProvenance(provenance.trrack.graph.backend);
+  }, [hoveredArpBand, provenance, setProvenance]);
+
+  useEffect(() => {
     provenance.trrack.apply('Compressed', provenance.actions.trrackCompressed(compressed));
     setProvenance(provenance.trrack.graph.backend);
   }, [compressed, provenance, setProvenance]);
@@ -168,10 +186,14 @@ export function SharedStateProvider({
       setDisplayedCols,
       hoveredHeatmapCols,
       setHoveredHeatmapCols,
+      hoveredGroupFairnessView,
+      setHoveredGroupFairnessView,
+      hoveredArpBand,
+      setHoveredArpBand,
       compressed,
       setCompressed,
     }),
-    [searchQuery, hoveredGroup, hoveredGroupRankingView, hoveredId, hoveredCol, arpThreshold, generatedRankings, similarityMatrix, colFairnessMap, displayedCols, hoveredHeatmapCols, compressed],
+    [searchQuery, hoveredGroup, hoveredGroupRankingView, hoveredId, hoveredCol, arpThreshold, generatedRankings, similarityMatrix, colFairnessMap, displayedCols, hoveredHeatmapCols, hoveredGroupFairnessView, hoveredArpBand, compressed],
   );
 
   return (

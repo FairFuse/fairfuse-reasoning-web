@@ -73,5 +73,9 @@ export interface ProvenanceStateModel {
   colFairnessMap: Record<string, ColFairness>;
   displayedCols: string[];
   hoveredHeatmapCols: [string, string] | null;
+  /** Ranking column whose Group Fairness View the pointer is over. */
+  hoveredGroupFairnessView: string | null;
+  /** Ranking column whose ARP band the pointer is over. */
+  hoveredArpBand: string | null;
   compressed: boolean;
 }
