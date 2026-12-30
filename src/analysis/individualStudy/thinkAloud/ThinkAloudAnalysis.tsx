@@ -20,6 +20,7 @@ import {
 } from './types';
 import { LocalTranscriptionPanel } from './transcription/LocalTranscriptionPanel';
 import { parseResultEndTimes } from './transcription/adapter';
+import { transcriptIndexForTime } from './transcriptSync';
 import { TextEditor } from './TextEditor';
 import { ThinkAloudFooter } from './ThinkAloudFooter';
 import { useEvent } from '../../../store/hooks/useEvent';
@@ -196,37 +197,19 @@ export function ThinkAloudAnalysis({ visibleParticipants, storageEngine } : { vi
     }
   }, [onlineTranscriptList, transcriptStatus]);
 
-  // Update the current transcription based on the playTime.
+  // Update the current transcription based on the playTime. The replay overlay runs the
+  // same walk, so the two stay in step.
   const onTimeUpdate = useEvent((playTime: number) => {
-    if (rawTranscript && currentShownTranscription !== null && participant && playTime > 0) {
-      let tempCurrentShownTranscription = currentShownTranscription;
-      const startTime = (currentTrial ? participant.answers[currentTrial].startTime : participant.answers.audioTest.startTime);
+    const results = rawTranscript?.results;
+    if (!results || results.length === 0 || !participant || playTime <= 0) {
+      return;
+    }
 
-      const timeInSeconds = Math.abs(playTime - startTime) / 1000;
+    const startTime = (currentTrial ? participant.answers[currentTrial].startTime : participant.answers.audioTest.startTime);
+    const next = transcriptIndexForTime(results, Math.abs(playTime - startTime) / 1000, currentShownTranscription);
 
-      if (!rawTranscript.results[tempCurrentShownTranscription]) {
-        setCurrentShownTranscription(0);
-        return;
-      }
-
-      if (timeInSeconds > (rawTranscript.results[tempCurrentShownTranscription].resultEndTime as number)) {
-        while (timeInSeconds > (rawTranscript.results[tempCurrentShownTranscription].resultEndTime as number)) {
-          tempCurrentShownTranscription += 1;
-
-          if (tempCurrentShownTranscription > rawTranscript.results.length - 1) {
-            tempCurrentShownTranscription = rawTranscript.results.length - 1;
-            break;
-          }
-        }
-      } else if (tempCurrentShownTranscription > 0 && timeInSeconds < (rawTranscript.results[tempCurrentShownTranscription - 1].resultEndTime as number)) {
-        while (tempCurrentShownTranscription > 0 && timeInSeconds < (rawTranscript.results[tempCurrentShownTranscription - 1].resultEndTime as number)) {
-          tempCurrentShownTranscription -= 1;
-        }
-      }
-
-      if (currentShownTranscription === tempCurrentShownTranscription) return;
-
-      setCurrentShownTranscription(tempCurrentShownTranscription);
+    if (next !== currentShownTranscription) {
+      setCurrentShownTranscription(next);
     }
   });
 

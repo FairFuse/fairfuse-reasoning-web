@@ -1,0 +1,14 @@
+.line {
+  border-radius: var(--mantine-radius-sm);
+  padding: 2px 4px;
+  text-align: left;
+  width: 100%;
+}
+
+.line:hover:not(:disabled) {
+  background-color: var(--mantine-color-blue-0);
+}
+
+.line:disabled {
+  cursor: default;
+}

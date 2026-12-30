@@ -34,6 +34,30 @@ vi.mock('react-router', () => ({
   useParams: () => ({ studyId: 'test-study' }),
 }));
 
+vi.mock('../../../store/hooks/useAuth', () => ({
+  useAuth: () => ({ user: { user: { email: 'analyst@example.com' } } }),
+}));
+
+vi.mock('../../../store/hooks/useEvent', () => ({
+  useEvent: (fn: unknown) => fn,
+}));
+
+const mockSetSeekTime = vi.fn();
+vi.mock('../../../store/hooks/useReplay', () => ({
+  useReplayContext: () => ({ setSeekTime: mockSetSeekTime }),
+}));
+
+vi.mock('../../../analysis/individualStudy/thinkAloud/ReplayTranscriptOverlay', () => ({
+  ReplayTranscriptOverlay: ({ lines, activeIndex, onSeekToLine }: { lines: unknown[], activeIndex: number, onSeekToLine?: (i: number) => void }) => (
+    <div
+      data-testid="replay-transcript-overlay"
+      data-lines={lines.length}
+      data-active={activeIndex}
+      data-seekable={onSeekToLine ? 'yes' : 'no'}
+    />
+  ),
+}));
+
 vi.mock('../../../analysis/individualStudy/thinkAloud/ThinkAloudFooter', () => ({
   ThinkAloudFooter: ({
     studyId,
@@ -80,5 +104,15 @@ describe('AnalysisFooter', () => {
     mockStorageEngine = undefined;
     const html = renderToStaticMarkup(<AnalysisFooter setHasAudio={vi.fn()} />);
     expect(html).toContain('data-testid="think-aloud-footer"');
+  });
+
+  test('renders the transcript overlay alongside the timeline', () => {
+    const html = renderToStaticMarkup(<AnalysisFooter setHasAudio={vi.fn()} />);
+    expect(html).toContain('data-testid="replay-transcript-overlay"');
+  });
+
+  test('gives the overlay a way to seek playback', () => {
+    const html = renderToStaticMarkup(<AnalysisFooter setHasAudio={vi.fn()} />);
+    expect(html).toContain('data-seekable="yes"');
   });
 });
