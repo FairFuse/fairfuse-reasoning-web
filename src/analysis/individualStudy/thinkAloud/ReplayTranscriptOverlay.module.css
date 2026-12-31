@@ -1,12 +1,17 @@
 .line {
   border-radius: var(--mantine-radius-sm);
+  border: 1px solid transparent;
   padding: 2px 4px;
   text-align: left;
   width: 100%;
 }
 
+/* A dashed outline on hover reads as "you can change this", which a plain
+   background change does not: single-click seeks, double-click edits. */
 .line:hover:not(:disabled) {
   background-color: var(--mantine-color-blue-0);
+  border-color: var(--mantine-color-blue-3);
+  border-style: dashed;
 }
 
 .line:disabled {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  activeDisplayLine, buildDisplayLines, lineStartTime, transcriptIndexForTime,
+  activeDisplayLine, applyLineEdit, buildDisplayLines, lineStartTime, seedEditedFromRaw, transcriptIndexForTime,
 } from '../transcriptSync';
 import type { EditedText, Tag, TranscribedAudio } from '../types';
 
@@ -134,5 +134,67 @@ describe('lineStartTime', () => {
     expect(lineStartTime([], {
       text: '', tags: [], rawStart: 5, rawEnd: 5,
     })).toBe(0);
+  });
+});
+
+describe('seedEditedFromRaw', () => {
+  test('creates one line per result, each mapped onto its own result', () => {
+    const seeded = seedEditedFromRaw(transcript(1, 2, 3));
+
+    expect(seeded).toHaveLength(3);
+    expect(seeded.map((l) => l.text)).toEqual(['line 0', 'line 1', 'line 2']);
+    expect(seeded.map((l) => [l.transcriptMappingStart, l.transcriptMappingEnd])).toEqual([[0, 0], [1, 1], [2, 2]]);
+  });
+
+  test('starts with no tags or annotation', () => {
+    const [first] = seedEditedFromRaw(transcript(1));
+
+    expect(first.selectedTags).toEqual([]);
+    expect(first.annotation).toBe('');
+  });
+
+  test('returns nothing when there is no raw transcript', () => {
+    expect(seedEditedFromRaw(null)).toEqual([]);
+  });
+});
+
+describe('applyLineEdit', () => {
+  const base = [
+    { ...edited('first', 0, 1, [tag]), annotation: 'rubber-stamping' },
+    edited('second', 2, 3),
+  ];
+
+  test('replaces only the targeted line\'s text', () => {
+    const next = applyLineEdit(base, 0, 'corrected');
+
+    expect(next.map((l) => l.text)).toEqual(['corrected', 'second']);
+  });
+
+  test('keeps tags, annotation and mapping on the edited line', () => {
+    const [first] = applyLineEdit(base, 0, 'corrected');
+
+    expect(first.selectedTags).toEqual([tag]);
+    expect(first.annotation).toBe('rubber-stamping');
+    expect([first.transcriptMappingStart, first.transcriptMappingEnd]).toEqual([0, 1]);
+  });
+
+  test('leaves the other lines untouched, so their times still resolve', () => {
+    const next = applyLineEdit(base, 0, 'corrected');
+
+    expect(next[1]).toBe(base[1]);
+  });
+
+  test('keeps every mapping intact when editing a freshly seeded array', () => {
+    const seeded = seedEditedFromRaw(transcript(1, 2, 3));
+
+    const next = applyLineEdit(seeded, 1, 'fixed');
+
+    expect(next.map((l) => [l.transcriptMappingStart, l.transcriptMappingEnd])).toEqual([[0, 0], [1, 1], [2, 2]]);
+    expect(next).toHaveLength(3);
+  });
+
+  test('ignores an index that is out of range', () => {
+    expect(applyLineEdit(base, 9, 'nope')).toBe(base);
+    expect(applyLineEdit(base, -1, 'nope')).toBe(base);
   });
 });

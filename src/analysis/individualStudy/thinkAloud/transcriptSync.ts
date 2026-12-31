@@ -97,3 +97,38 @@ export function lineStartTime(
   }
   return Number(results[line.rawStart - 1].resultEndTime);
 }
+
+/**
+ * Materialises an editable transcript from the generated one, a line per result, each
+ * mapped 1:1 onto the result it came from. Mirrors the seeding ThinkAloudAnalysis does
+ * when an analyst first opens an uncoded task.
+ *
+ * The whole array has to be built, not just the line being corrected: the mapping fields
+ * are what bind lines to their times, so a partial array would leave every other line
+ * without a timeline segment or a seek target.
+ */
+export function seedEditedFromRaw(raw: TranscribedAudio | null): EditedText[] {
+  if (!raw) {
+    return [];
+  }
+
+  return raw.results.map((result, index) => ({
+    transcriptMappingStart: index,
+    transcriptMappingEnd: index,
+    text: result.alternatives[0]?.transcript?.trim() ?? '',
+    selectedTags: [],
+    annotation: '',
+  }));
+}
+
+/**
+ * Replaces one line's text. Tags, annotation and the mapping fields are carried through,
+ * so correcting a word never costs the coding already done on that line.
+ */
+export function applyLineEdit(edited: EditedText[], index: number, text: string): EditedText[] {
+  if (index < 0 || index >= edited.length) {
+    return edited;
+  }
+
+  return edited.map((line, i) => (i === index ? { ...line, text } : line));
+}
